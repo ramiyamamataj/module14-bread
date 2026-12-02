@@ -100,12 +100,16 @@ def edit_calculation(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
-    calc.type = recomputed.type
-    calc.inputs = recomputed.inputs
-    calc.result = recomputed.result
+    db.query(Calculation).filter(Calculation.id == calc_id).update(
+        {
+            "type": recomputed.type,
+            "inputs": recomputed.inputs,
+            "result": recomputed.result,
+        }
+    )
     db.commit()
-    db.refresh(calc)
-    return calc
+    db.expire_all()
+    return db.query(Calculation).filter(Calculation.id == calc_id).first()
 
 
 @router.delete("/{calc_id}", status_code=status.HTTP_204_NO_CONTENT)
