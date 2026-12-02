@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - CalcBREAD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
+        <div class="mb-6 text-center">
+            <a href="/" class="text-2xl font-bold text-indigo-400">CalcBREAD</a>
+            <h1 class="text-xl font-semibold text-white mt-2">Create Your Account</h1>
+        </div>
+
+        <div id="alert-box" class="hidden mb-4 p-3 rounded-lg text-sm font-medium"></div>
+
+        <form id="register-form" class="space-y-4" novalidate>
+            <div>
+                <label for="username" class="block text-sm font-medium text-slate-300 mb-1">Username</label>
+                <input id="username" name="username" type="text" required minlength="3"
+                    class="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-indigo-500"
+                    placeholder="ramiya">
+            </div>
+            <div>
+                <label for="email" class="block text-sm font-medium text-slate-300 mb-1">Email Address</label>
+                <input id="email" name="email" type="email" required
+                    class="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-indigo-500"
+                    placeholder="ramiya@example.com">
+            </div>
+            <div>
+                <label for="password" class="block text-sm font-medium text-slate-300 mb-1">Password</label>
+                <input id="password" name="password" type="password" required minlength="6"
+                    class="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-indigo-500"
+                    placeholder="At least 6 characters">
+            </div>
+            <button type="submit" id="register-submit"
+                class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-lg transition">
+                Create Account
+            </button>
+        </form>
+
+        <p class="mt-6 text-center text-sm text-slate-400">
+            Already registered? <a href="/login" class="text-indigo-400 hover:underline">Sign in</a>
+        </p>
+    </div>
+
+    <script>
+        const form = document.getElementById('register-form');
+        const alertBox = document.getElementById('alert-box');
+
+        function showAlert(message, isError) {
+            alertBox.textContent = message;
+            alertBox.className = isError
+                ? 'mb-4 p-3 rounded-lg text-sm font-medium bg-red-500/20 text-red-300 border border-red-500/40'
+                : 'mb-4 p-3 rounded-lg text-sm font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        }
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            alertBox.className = 'hidden';
+
+            const username = document.getElementById('username').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            if (username.length < 3) {
+                showAlert('Username must be at least 3 characters long.', true);
+                return;
+            }
+            if (!email.includes('@')) {
+                showAlert('Please enter a valid email address.', true);
+                return;
+            }
+            if (password.length < 6) {
+                showAlert('Password must be at least 6 characters long.', true);
+                return;
+            }
+
+            try {
+                const response = await fetch('/users/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, email, password })
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    showAlert(data.detail || 'Registration failed.', true);
+                    return;
+                }
+                showAlert('Registration successful! Redirecting to login...', false);
+                setTimeout(() => { window.location.href = '/login'; }, 600);
+            } catch (err) {
+                showAlert('Network error during registration.', true);
+            }
+        });
+    </script>
+</body>
+</html>

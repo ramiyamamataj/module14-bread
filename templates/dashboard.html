@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - CalcBREAD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+    <nav class="border-b border-slate-800 bg-slate-900">
+        <div class="max-w-6xl mx-auto px-6 py-4 flex justify-between items-center">
+            <a href="/dashboard" class="text-xl font-bold text-indigo-400">CalcBREAD Dashboard</a>
+            <div class="flex items-center space-x-4">
+                <span id="user-badge" class="text-sm text-slate-400"></span>
+                <button id="logout-btn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-sm border border-slate-700">
+                    Sign Out
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-6 py-8 grid lg:grid-cols-3 gap-8">
+        <!-- ADD CALCULATION CARD -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit shadow-lg">
+            <h2 class="text-lg font-semibold text-white mb-4">New Calculation (Add)</h2>
+            <div id="calc-alert" class="hidden mb-4 p-3 rounded-lg text-sm font-medium"></div>
+
+            <form id="add-calc-form" class="space-y-4" novalidate>
+                <div>
+                    <label for="calc-type" class="block text-sm font-medium text-slate-300 mb-1">Operation</label>
+                    <select id="calc-type" class="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white">
+                        <option value="add">Addition (+)</option>
+                        <option value="sub">Subtraction (-)</option>
+                        <option value="multiply">Multiplication (*)</option>
+                        <option value="divide">Division (/)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="operand-a" class="block text-sm font-medium text-slate-300 mb-1">First Operand</label>
+                    <input id="operand-a" type="number" step="any" required placeholder="e.g. 24"
+                        class="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white">
+                </div>
+                <div>
+                    <label for="operand-b" class="block text-sm font-medium text-slate-300 mb-1">Second Operand</label>
+                    <input id="operand-b" type="number" step="any" required placeholder="e.g. 6"
+                        class="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white">
+                </div>
+                <button type="submit" id="add-calc-btn"
+                    class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-lg transition">
+                    Calculate & Save
+                </button>
+            </form>
+        </section>
+
+        <!-- BROWSE CALCULATIONS TABLE -->
+        <section class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-semibold text-white">Calculation History (Browse)</h2>
+                <span id="calc-count" class="text-xs font-medium bg-slate-800 text-slate-300 px-3 py-1 rounded-full">0 records</span>
+            </div>
+
+            <div id="table-alert" class="hidden mb-4 p-3 rounded-lg text-sm font-medium"></div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-xs uppercase text-slate-400">
+                            <th class="py-3 px-3">Operation</th>
+                            <th class="py-3 px-3">Inputs</th>
+                            <th class="py-3 px-3">Result</th>
+                            <th class="py-3 px-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="calculations-tbody" class="divide-y divide-slate-800 text-sm">
+                    </tbody>
+                </table>
+            </div>
+            <p id="empty-state" class="hidden text-center text-slate-500 py-8 text-sm">
+                No calculations yet. Create your first calculation on the left.
+            </p>
+        </section>
+    </main>
+
+    <script>
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = '/login';
+        }
+
+        const authHeaders = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        };
+
+        const calcAlert = document.getElementById('calc-alert');
+        const tableAlert = document.getElementById('table-alert');
+        const tbody = document.getElementById('calculations-tbody');
+        const emptyState = document.getElementById('empty-state');
+        const calcCount = document.getElementById('calc-count');
+
+        function showBanner(el, msg, isError) {
+            el.textContent = msg;
+            el.className = isError
+                ? 'mb-4 p-3 rounded-lg text-sm font-medium bg-red-500/20 text-red-300 border border-red-500/40'
+                : 'mb-4 p-3 rounded-lg text-sm font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        }
+
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        });
+
+        async function loadUserProfile() {
+            const res = await fetch('/users/me', { headers: authHeaders });
+            if (res.status === 401) {
+                localStorage.removeItem('access_token');
+                window.location.href = '/login';
+                return;
+            }
+            if (res.ok) {
+                const user = await res.json();
+                document.getElementById('user-badge').textContent = `Signed in as ${user.username}`;
+            }
+        }
+
+        async function loadCalculations() {
+            const res = await fetch('/calculations', { headers: authHeaders });
+            if (res.status === 401) {
+                localStorage.removeItem('access_token');
+                window.location.href = '/login';
+                return;
+            }
+            const items = await res.json();
+            calcCount.textContent = `${items.length} record${items.length === 1 ? '' : 's'}`;
+            tbody.innerHTML = '';
+
+            if (items.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            items.forEach((calc) => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-slate-800/40';
+                row.innerHTML = `
+                    <td class="py-3 px-3 font-medium capitalize text-indigo-300">${calc.type}</td>
+                    <td class="py-3 px-3 text-slate-300">[${calc.inputs.join(', ')}]</td>
+                    <td class="py-3 px-3 font-semibold text-white">${calc.result}</td>
+                    <td class="py-3 px-3 text-right space-x-2">
+                        <a href="/dashboard/view/${calc.id}" class="inline-block px-2.5 py-1 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700">View</a>
+                        <a href="/dashboard/edit/${calc.id}" class="inline-block px-2.5 py-1 text-xs font-medium bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded border border-amber-500/40">Edit</a>
+                        <button data-id="${calc.id}" class="delete-calc-btn px-2.5 py-1 text-xs font-medium bg-red-500/20 hover:bg-red-500/30 text-red-300 rounded border border-red-500/40">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            document.querySelectorAll('.delete-calc-btn').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const id = btn.getAttribute('data-id');
+                    const delRes = await fetch(`/calculations/${id}`, {
+                        method: 'DELETE',
+                        headers: authHeaders
+                    });
+                    if (delRes.ok) {
+                        showBanner(tableAlert, 'Calculation deleted successfully.', false);
+                        await loadCalculations();
+                    } else {
+                        showBanner(tableAlert, 'Failed to delete calculation.', true);
+                    }
+                });
+            });
+        }
+
+        document.getElementById('add-calc-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            calcAlert.className = 'hidden';
+
+            const type = document.getElementById('calc-type').value;
+            const rawA = document.getElementById('operand-a').value.trim();
+            const rawB = document.getElementById('operand-b').value.trim();
+
+            if (rawA === '' || rawB === '' || isNaN(Number(rawA)) || isNaN(Number(rawB))) {
+                showBanner(calcAlert, 'Please enter valid numeric values for both operands.', true);
+                return;
+            }
+
+            const a = parseFloat(rawA);
+            const b = parseFloat(rawB);
+
+            if (type === 'divide' && b === 0) {
+                showBanner(calcAlert, 'Cannot divide by zero.', true);
+                return;
+            }
+
+            const res = await fetch('/calculations', {
+                method: 'POST',
+                headers: authHeaders,
+                body: JSON.stringify({ type, inputs: [a, b] })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showBanner(calcAlert, data.detail || 'Error saving calculation.', true);
+                return;
+            }
+
+            showBanner(calcAlert, `Saved! Result = ${data.result}`, false);
+            document.getElementById('operand-a').value = '';
+            document.getElementById('operand-b').value = '';
+            await loadCalculations();
+        });
+
+        loadUserProfile();
+        loadCalculations();
+    </script>
+</body>
+</html>

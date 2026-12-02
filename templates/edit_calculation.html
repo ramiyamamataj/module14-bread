@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Calculation - CalcBREAD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-xl font-bold text-white">Edit Calculation</h1>
+            <a href="/dashboard" class="text-sm text-indigo-400 hover:underline">&larr; Back to Dashboard</a>
+        </div>
+
+        <div id="edit-alert" class="hidden mb-4 p-3 rounded-lg text-sm font-medium"></div>
+
+        <form id="edit-calc-form" class="space-y-4" novalidate>
+            <div>
+                <label for="edit-type" class="block text-sm font-medium text-slate-300 mb-1">Operation</label>
+                <select id="edit-type" class="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white">
+                    <option value="add">Addition (+)</option>
+                    <option value="sub">Subtraction (-)</option>
+                    <option value="multiply">Multiplication (*)</option>
+                    <option value="divide">Division (/)</option>
+                </select>
+            </div>
+            <div>
+                <label for="edit-operand-a" class="block text-sm font-medium text-slate-300 mb-1">First Operand</label>
+                <input id="edit-operand-a" type="number" step="any" required
+                    class="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white">
+            </div>
+            <div>
+                <label for="edit-operand-b" class="block text-sm font-medium text-slate-300 mb-1">Second Operand</label>
+                <input id="edit-operand-b" type="number" step="any" required
+                    class="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white">
+            </div>
+
+            <div class="bg-slate-800/70 border border-slate-700 rounded-lg p-3 text-sm flex justify-between">
+                <span class="text-slate-400">Live Preview:</span>
+                <span id="live-preview" class="font-bold text-indigo-300">--</span>
+            </div>
+
+            <button type="submit" id="save-edit-btn"
+                class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-lg transition">
+                Save Changes
+            </button>
+        </form>
+    </div>
+
+    <script>
+        const calcId = "{{ calc_id }}";
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = '/login';
+        }
+
+        const headers = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        };
+
+        const editAlert = document.getElementById('edit-alert');
+        const typeSelect = document.getElementById('edit-type');
+        const inputA = document.getElementById('edit-operand-a');
+        const inputB = document.getElementById('edit-operand-b');
+        const previewEl = document.getElementById('live-preview');
+
+        function showAlert(msg, isError) {
+            editAlert.textContent = msg;
+            editAlert.className = isError
+                ? 'mb-4 p-3 rounded-lg text-sm font-medium bg-red-500/20 text-red-300 border border-red-500/40'
+                : 'mb-4 p-3 rounded-lg text-sm font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        }
+
+        function updatePreview() {
+            const a = parseFloat(inputA.value);
+            const b = parseFloat(inputB.value);
+            const op = typeSelect.value;
+            if (isNaN(a) || isNaN(b)) {
+                previewEl.textContent = 'Invalid numbers';
+                return;
+            }
+            if (op === 'divide' && b === 0) {
+                previewEl.textContent = 'Cannot divide by zero';
+                return;
+            }
+            const ops = {
+                add: `${a} + ${b} = ${a + b}`,
+                sub: `${a} - ${b} = ${a - b}`,
+                multiply: `${a} * ${b} = ${a * b}`,
+                divide: `${a} / ${b} = ${a / b}`
+            };
+            previewEl.textContent = ops[op] || '--';
+        }
+
+        [typeSelect, inputA, inputB].forEach((el) => el.addEventListener('input', updatePreview));
+
+        async function loadExisting() {
+            const res = await fetch(`/calculations/${calcId}`, { headers });
+            if (!res.ok) {
+                showAlert('Unable to load calculation record.', true);
+                return;
+            }
+            const data = await res.json();
+            typeSelect.value = data.type;
+            inputA.value = data.inputs[0];
+            inputB.value = data.inputs[1];
+            updatePreview();
+        }
+
+        document.getElementById('edit-calc-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            editAlert.className = 'hidden';
+
+            const type = typeSelect.value;
+            const a = parseFloat(inputA.value);
+            const b = parseFloat(inputB.value);
+
+            if (isNaN(a) || isNaN(b)) {
+                showAlert('Both operands must be valid numbers.', true);
+                return;
+            }
+            if (type === 'divide' && b === 0) {
+                showAlert('Cannot divide by zero.', true);
+                return;
+            }
+
+            const res = await fetch(`/calculations/${calcId}`, {
+                method: 'PUT',
+                headers,
+                body: JSON.stringify({ type, inputs: [a, b] })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showAlert(data.detail || 'Update failed.', true);
+                return;
+            }
+            showAlert(`Updated! New result = ${data.result}`, false);
+            setTimeout(() => { window.location.href = '/dashboard'; }, 500);
+        });
+
+        loadExisting();
+    </script>
+</body>
+</html>
