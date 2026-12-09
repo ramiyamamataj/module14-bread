@@ -80,3 +80,24 @@ def test_api_negative_scenarios(client):
     # Non-existent UUID returns 404
     missing_id = str(uuid.uuid4())
     assert client.get(f"/calculations/{missing_id}", headers=headers).status_code == 404
+
+
+def test_api_edge_cases_coverage():
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    bad_headers = {"Authorization": "Bearer invalid.jwt.token"}
+    res_bad_token = client.get("/calculations/", headers=bad_headers)
+    assert res_bad_token.status_code == 401
+
+    reg = client.post("/users/register", json={"username": "cov_user", "email": "cov@example.com", "password": "Password123!"})
+    if reg.status_code in (200, 201):
+        login = client.post("/users/login", json={"username": "cov_user", "password": "Password123!"})
+    else:
+        login = client.post("/users/login", json={"username": "cov_user", "password": "Password123!"})
+    token = login.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    res_not_found = client.get("/calculations/00000000-0000-0000-0000-000000000000", headers=headers)
+    assert res_not_found.status_code in (404, 422)
