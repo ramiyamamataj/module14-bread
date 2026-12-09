@@ -3,18 +3,16 @@
 A JWT-secured FastAPI and PostgreSQL web application featuring complete front-end and back-end BREAD (Browse, Read, Edit, Add, Delete) functionality for arithmetic calculations, automated Playwright E2E testing, and CI/CD deployment to Docker Hub.
 
 ## Features
-- **JWT User Authentication:** User registration (`/users/register`), JSON login (`/users/login`), and OAuth2 token authentication (`/users/token`).
-- **Calculation BREAD API & UI:**
-  - **Browse (`GET /calculations` & `/dashboard`):** View all calculations owned by the authenticated user.
-  - **Read (`GET /calculations/{id}` & `/dashboard/view/{id}`):** Inspect individual calculation details and timestamps.
-  - **Edit (`PUT /calculations/{id}` & `/dashboard/edit/{id}`):** Update operation types or operands with live JavaScript preview and database recomputation.
-  - **Add (`POST /calculations`):** Create new addition, subtraction, multiplication, or division records with client-side and server-side validation.
-  - **Delete (`DELETE /calculations/{id}`):** Remove calculation records cleanly without affecting other data.
+- **Authentication:** User registration and JWT-based login (`/users/register`, `/users/login`, `/register`, `/login`).
+- **Calculation BREAD API & UI:** Protected endpoints (`/calculations/`) and interactive Tailwind/JavaScript dashboard (`/dashboard`) supporting Add, Browse, Read, Edit, and Delete for `add`, `sub`, `multiply`, and `divide` operations.
+- **Automated Testing:** Unit, API integration, and Playwright end-to-end browser tests covering positive user journeys, invalid inputs, unauthorized access, and cross-user isolation.
+- **CI/CD Pipeline:** Automated PostgreSQL testing and Docker Hub image deployment via GitHub Actions (`.github/workflows/ci-cd.yml`).
 
 ## Docker Hub Repository
 - **Docker Hub Image:** https://hub.docker.com/r/ramiyamamataj/module14-bread
+- **Docker Hub Tags:** https://hub.docker.com/r/ramiyamamataj/module14-bread/tags
 
-## Local Setup & Testing Instructions
-1. Start the FastAPI web service and PostgreSQL database containers:
+## Running Locally
+1. Start the PostgreSQL database and FastAPI web containers:
    ```bash
    docker compose up -d --build
